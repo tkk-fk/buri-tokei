@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ばらばら時計</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --hour-color: #e63946;
+    --minute-color: #1d6fd8;
+    --second-color: #2a9d4f;
+    --face-bg: #ffffff;
+    --face-border: #2b2b2b;
+    --bg: #fff8e6;
+    --text: #2b2b2b;
+    --btn-off: #e8e0c8;
+  }
+
+  * { box-sizing: border-box; }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Yu Gothic UI', sans-serif;
+    font-weight: 500;
+    min-height: 100vh;
+  }
+
+  body {
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+
+  /* Touch & accessibility for interactive elements */
+  button, .switch-row, label {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button:focus-visible,
+  .switch-row:focus-within {
+    outline: 3px solid #1d6fd8;
+    outline-offset: 2px;
+  }
+
+  header {
+    text-align: center;
+    padding: 24px 16px 8px;
+  }
+
+  h1 {
+    font-size: 32px;
+    font-weight: 900;
+    margin: 0 0 6px;
+    letter-spacing: 0.04em;
+  }
+
+  .sub {
+    font-size: 16px;
+    color: #555;
+    margin: 0;
+  }
+
+  /* Mode toggle */
+  .toggle-bar {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    margin: 18px auto 0;
+    background: var(--btn-off);
+    border-radius: 999px;
+    padding: 6px;
+    width: fit-content;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.08);
+  }
+
+  .toggle-bar button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 900;
+    padding: 10px 28px;
+    border-radius: 999px;
+    cursor: pointer;
+    color: #777;
+    transition: all 0.25s ease;
+    min-width: 130px;
+  }
+
+  .toggle-bar button.active {
+    background: #2b2b2b;
+    color: white;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.15);
+  }
+
+  /* Settings (switches row) */
+  .settings {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .switch-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: #ffffff;
+    border: 2px solid #d8cfb5;
+    border-radius: 999px;
+    padding: 8px 18px 8px 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .switch-row:hover { border-color: #2a9d4f; }
+
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 52px;
+    height: 28px;
+    background: #ccc;
+    border-radius: 999px;
+    transition: background 0.25s ease;
+    flex-shrink: 0;
+  }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.25s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+
+  .switch-row input { display: none; }
+
+  .switch-row.sec input:checked + .switch { background: var(--second-color); }
+  .switch-row.man input:checked + .switch { background: #d97706; }
+  .switch-row.ans input:checked + .switch { background: #7c3aed; }
+
+  .switch-row input:checked + .switch::after {
+    transform: translateX(24px);
+  }
+
+  .switch-label {
+    font-size: 18px;
+    font-weight: 700;
+    color: #333;
+  }
+
+  /* Manual control panel */
+  .manual-panel {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    background: #fff3cd;
+    border-top: 3px dashed #d97706;
+    border-bottom: 3px dashed #d97706;
+    padding: 20px 12px;
+    margin: 14px 0 0;
+  }
+
+  body.manual-mode .manual-panel {
+    display: flex;
+  }
+
+  .panel-title {
+    font-size: 18px;
+    font-weight: 900;
+    color: #d97706;
+    margin: 0;
+  }
+
+  .control-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .control-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: white;
+    border-radius: 18px;
+    padding: 8px 12px;
+    border: 3px solid;
+  }
+
+  .control-group.hour { border-color: var(--hour-color); }
+  .control-group.minute { border-color: var(--minute-color); }
+  .control-group.second { border-color: var(--second-color); }
+
+  .cg-label {
+    font-size: 20px;
+    font-weight: 900;
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: white;
+    margin-right: 4px;
+  }
+
+  .control-group.hour .cg-label { background: var(--hour-color); }
+  .control-group.minute .cg-label { background: var(--minute-color); }
+  .control-group.second .cg-label { background: var(--second-color); }
+
+  .cg-btn {
+    min-width: 46px;
+    height: 46px;
+    padding: 0 8px;
+    border-radius: 12px;
+    border: 2px solid #ccc;
+    background: #f5f5f5;
+    font-size: 20px;
+    font-weight: 900;
+    font-family: inherit;
+    color: #333;
+    cursor: pointer;
+    transition: all 0.1s ease;
+  }
+
+  .cg-btn:hover { background: #e8e8e8; border-color: #999; }
+  .cg-btn:active { transform: scale(0.92); background: #ddd; }
+
+  .control-group.hour .cg-btn:hover { border-color: var(--hour-color); }
+  .control-group.minute .cg-btn:hover { border-color: var(--minute-color); }
+  .control-group.second .cg-btn:hover { border-color: var(--second-color); }
+
+  .cg-value {
+    display: inline-block;
+    min-width: 56px;
+    text-align: center;
+    font-size: 30px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .control-group.hour .cg-value { color: var(--hour-color); }
+  .control-group.minute .cg-value { color: var(--minute-color); }
+  .control-group.second .cg-value { color: var(--second-color); }
+
+  .action-btn {
+    padding: 12px 24px;
+    border-radius: 999px;
+    border: none;
+    background: #2b2b2b;
+    color: white;
+    font-size: 18px;
+    font-weight: 900;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.2);
+  }
+
+  .action-btn:hover { background: #444; }
+  .action-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+
+  /* Views */
+  .views { position: relative; }
+
+  .view {
+    display: none;
+    animation: fadeIn 0.4s ease;
+  }
+
+  .view.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 28px;
+    padding: 24px 16px 40px;
+  }
+
+  .clock-card {
+    background: #ffffff;
+    border-radius: 24px;
+    padding: 22px 20px 22px;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.05);
+    text-align: center;
+    border: 3px solid;
+    width: 320px;
+    max-width: 100%;
+  }
+
+  .clock-card.hour { border-color: var(--hour-color); }
+  .clock-card.minute { border-color: var(--minute-color); }
+  .clock-card.second { border-color: var(--second-color); }
+  .clock-card.combined { border-color: #2b2b2b; width: 420px; }
+
+  svg.clock {
+    width: 280px;
+    height: 280px;
+    display: block;
+    margin: 0 auto;
+  }
+
+  svg.clock.big {
+    width: 360px;
+    height: 360px;
+  }
+
+  .digital {
+    margin-top: 12px;
+    font-size: 36px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.05em;
+  }
+
+  .clock-card.hour .digital { color: var(--hour-color); }
+  .clock-card.minute .digital { color: var(--minute-color); }
+  .clock-card.second .digital { color: var(--second-color); }
+
+  .digital .unit {
+    font-size: 22px;
+    margin-left: 2px;
+  }
+
+  .digital-combined {
+    margin-top: 14px;
+    font-size: 32px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+  }
+
+  .digital-combined .h { color: var(--hour-color); }
+  .digital-combined .m { color: var(--minute-color); }
+  .digital-combined .s { color: var(--second-color); }
+  .digital-combined .unit {
+    font-size: 20px;
+    margin: 0 4px 0 1px;
+    color: #555;
+  }
+
+  .combined-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 40px;
+  }
+
+  /* Clock face elements */
+  .face-bg { fill: var(--face-bg); }
+  .face-border { fill: none; stroke: var(--face-border); stroke-width: 4; }
+  .num {
+    font-family: 'Zen Maru Gothic', sans-serif;
+    font-weight: 900;
+    font-size: 22px;
+    fill: var(--text);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .num.big { font-size: 26px; }
+  .tick { stroke: #555; }
+  .tick-major { stroke-width: 3; }
+  .tick-minor { stroke-width: 1.5; }
+  .center-dot { fill: var(--face-border); }
+
+  .hand {
+    stroke-linecap: round;
+    transform-origin: 150px 150px;
+    transition: transform 0.2s cubic-bezier(0.4, 2.3, 0.6, 1);
+  }
+
+  .hand.second-tick {
+    transition: transform 0.15s cubic-bezier(0.4, 2.5, 0.6, 1);
+  }
+
+  /* Hide-seconds state */
+  body.hide-seconds .clock-card.second,
+  body.hide-seconds .second-hand,
+  body.hide-seconds .part-s,
+  body.hide-seconds .control-group.second {
+    display: none;
+  }
+
+  /* Hide-answers state: keep layout, just hide the digital values */
+  body.hide-answers .digital,
+  body.hide-answers .digital-combined {
+    visibility: hidden;
+  }
+
+  /* ============ Responsive breakpoints ============ */
+
+  /* Large desktop (1100+): all 3 cards comfortably in a row */
+  @media (min-width: 1100px) {
+    .container { gap: 32px; padding: 32px 24px 48px; }
+  }
+
+  /* Tablet / mobile (≤720px) */
+  @media (max-width: 720px) {
+    .container { gap: 20px; padding: 16px 12px 32px; }
+    .clock-card { width: 100%; max-width: 340px; }
+    .clock-card.combined { width: 100%; max-width: 360px; }
+    svg.clock { width: 260px; height: 260px; }
+    svg.clock.big { width: 300px; height: 300px; }
+    h1 { font-size: 26px; }
+    .sub { font-size: 14px; }
+    .toggle-bar button { font-size: 18px; padding: 8px 20px; min-width: 100px; }
+    .digital { font-size: 32px; }
+    .digital .unit { font-size: 20px; }
+    .digital-combined { font-size: 26px; }
+    .digital-combined .unit { font-size: 16px; }
+    .switch-label { font-size: 16px; }
+    .cg-btn { min-width: 44px; height: 44px; font-size: 18px; }
+    .cg-value { font-size: 26px; min-width: 50px; }
+    .cg-label { font-size: 18px; padding: 4px 8px; }
+    .action-btn { font-size: 17px; padding: 11px 22px; }
+  }
+
+  /* Small phone (≤420px) */
+  @media (max-width: 420px) {
+    header { padding: 18px 12px 6px; }
+    h1 { font-size: 22px; }
+    .sub { font-size: 13px; }
+    .toggle-bar { margin-top: 14px; }
+    .toggle-bar button { font-size: 17px; padding: 8px 16px; min-width: 88px; }
+    .settings { gap: 8px; margin-top: 10px; }
+    .switch-row { padding: 6px 14px 6px 10px; gap: 8px; }
+    .switch { width: 46px; height: 24px; }
+    .switch::after { width: 18px; height: 18px; }
+    .switch-row input:checked + .switch::after { transform: translateX(22px); }
+    .switch-label { font-size: 14px; }
+    svg.clock { width: 240px; height: 240px; }
+    svg.clock.big { width: 270px; height: 270px; }
+    .clock-card { padding: 16px 14px 18px; }
+    .digital { font-size: 28px; }
+    .digital .unit { font-size: 18px; }
+    .digital-combined { font-size: 22px; }
+    .digital-combined .unit { font-size: 14px; margin: 0 2px 0 1px; }
+    .manual-panel { padding: 14px 8px; gap: 10px; }
+    .panel-title { font-size: 15px; }
+    .control-row { gap: 8px; }
+    .control-group { padding: 6px 8px; gap: 4px; border-radius: 14px; }
+    .cg-label { font-size: 16px; padding: 3px 7px; margin-right: 2px; }
+    .cg-btn { min-width: 38px; height: 42px; padding: 0 5px; font-size: 16px; border-radius: 10px; }
+    .cg-value { font-size: 22px; min-width: 40px; }
+    .action-btn { font-size: 15px; padding: 10px 18px; }
+  }
+
+  /* Landscape phone (low height): compact header */
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { padding: 10px 16px 4px; }
+    h1 { font-size: 20px; margin-bottom: 2px; }
+    .sub { font-size: 12px; }
+    .toggle-bar { margin-top: 8px; }
+    .settings { margin-top: 8px; }
+    .container { padding: 12px 16px 24px; }
+    .combined-wrap { padding: 12px 16px 24px; }
+  }
+
+  /* Reduced motion preference: keep movement, tone down bounce */
+  @media (prefers-reduced-motion: reduce) {
+    .view { animation: none; }
+    .hand,
+    .hand.second-tick {
+      transition: transform 0.12s ease;
+    }
+    .switch,
+    .switch::after {
+      transition: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ばらばら時計</h1>
+  <p class="sub">時・分・秒を べつべつに 見てみよう</p>
+  <div class="toggle-bar" role="tablist">
+    <button id="btn-separated" class="active" type="button">ばらばら</button>
+    <button id="btn-combined" type="button">合体</button>
+  </div>
+  <div class="settings">
+    <label class="switch-row sec">
+      <input type="checkbox" id="show-seconds" checked>
+      <span class="switch"></span>
+      <span class="switch-label">秒(びょう)を 表示</span>
+    </label>
+    <label class="switch-row ans">
+      <input type="checkbox" id="show-answers" checked>
+      <span class="switch"></span>
+      <span class="switch-label">答え(こたえ)を 表示</span>
+    </label>
+    <label class="switch-row man">
+      <input type="checkbox" id="manual-mode">
+      <span class="switch"></span>
+      <span class="switch-label">時刻(じこく)を あわせる</span>
+    </label>
+  </div>
+</header>
+
+<div class="manual-panel">
+  <p class="panel-title">⏱ 時刻を 手動で 合わせる</p>
+  <div class="control-row">
+    <div class="control-group hour">
+      <span class="cg-label">時</span>
+      <button class="cg-btn" data-target="h" data-delta="-1" aria-label="時を1減らす">−</button>
+      <span class="cg-value" id="m-h-val">12</span>
+      <button class="cg-btn" data-target="h" data-delta="1" aria-label="時を1増やす">＋</button>
+    </div>
+    <div class="control-group minute">
+      <span class="cg-label">分</span>
+      <button class="cg-btn" data-target="m" data-delta="-5" aria-label="分を5減らす">−5</button>
+      <button class="cg-btn" data-target="m" data-delta="-1" aria-label="分を1減らす">−</button>
+      <span class="cg-value" id="m-m-val">0</span>
+      <button class="cg-btn" data-target="m" data-delta="1" aria-label="分を1増やす">＋</button>
+      <button class="cg-btn" data-target="m" data-delta="5" aria-label="分を5増やす">+5</button>
+    </div>
+    <div class="control-group second">
+      <span class="cg-label">秒</span>
+      <button class="cg-btn" data-target="s" data-delta="-5" aria-label="秒を5減らす">−5</button>
+      <button class="cg-btn" data-target="s" data-delta="-1" aria-label="秒を1減らす">−</button>
+      <span class="cg-value" id="m-s-val">0</span>
+      <button class="cg-btn" data-target="s" data-delta="1" aria-label="秒を1増やす">＋</button>
+      <button class="cg-btn" data-target="s" data-delta="5" aria-label="秒を5増やす">+5</button>
+    </div>
+  </div>
+  <button class="action-btn" id="sync-now">いまの 時刻に 合わせる</button>
+</div>
+
+<div class="views">
+
+  <div id="view-separated" class="view active">
+    <div class="container">
+      <div class="clock-card hour">
+        <svg class="clock" viewBox="0 0 300 300" aria-label="時の針の時計">
+          <circle class="face-bg" cx="150" cy="150" r="138"/>
+          <circle class="face-border" cx="150" cy="150" r="138"/>
+          <g class="face"></g>
+          <line class="hand hour-hand"
+            x1="150" y1="150" x2="150" y2="80"
+            stroke="var(--hour-color)" stroke-width="14"/>
+          <circle class="center-dot" cx="150" cy="150" r="9"/>
+          <circle cx="150" cy="150" r="4" fill="white"/>
+        </svg>
+        <div class="digital" id="digital-hour">--<span class="unit">時</span></div>
+      </div>
+
+      <div class="clock-card minute">
+        <svg class="clock" viewBox="0 0 300 300" aria-label="分の針の時計">
+          <circle class="face-bg" cx="150" cy="150" r="138"/>
+          <circle class="face-border" cx="150" cy="150" r="138"/>
+          <g class="face"></g>
+          <line class="hand minute-hand"
+            x1="150" y1="150" x2="150" y2="40"
+            stroke="var(--minute-color)" stroke-width="10"/>
+          <circle class="center-dot" cx="150" cy="150" r="9"/>
+          <circle cx="150" cy="150" r="4" fill="white"/>
+        </svg>
+        <div class="digital" id="digital-minute">--<span class="unit">分</span></div>
+      </div>
+
+      <div class="clock-card second">
+        <svg class="clock" viewBox="0 0 300 300" aria-label="秒の針の時計">
+          <circle class="face-bg" cx="150" cy="150" r="138"/>
+          <circle class="face-border" cx="150" cy="150" r="138"/>
+          <g class="face"></g>
+          <line class="hand second-hand second-tick"
+            x1="150" y1="150" x2="150" y2="30"
+            stroke="var(--second-color)" stroke-width="6"/>
+          <circle class="center-dot" cx="150" cy="150" r="9"/>
+          <circle cx="150" cy="150" r="4" fill="white"/>
+        </svg>
+        <div class="digital" id="digital-second">--<span class="unit">秒</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-combined" class="view">
+    <div class="combined-wrap">
+      <div class="clock-card combined">
+        <svg class="clock big" viewBox="0 0 300 300" aria-label="合体時計">
+          <circle class="face-bg" cx="150" cy="150" r="138"/>
+          <circle class="face-border" cx="150" cy="150" r="138"/>
+          <g class="face big"></g>
+          <line class="hand hour-hand"
+            x1="150" y1="150" x2="150" y2="80"
+            stroke="var(--hour-color)" stroke-width="14"/>
+          <line class="hand minute-hand"
+            x1="150" y1="150" x2="150" y2="40"
+            stroke="var(--minute-color)" stroke-width="10"/>
+          <line class="hand second-hand second-tick"
+            x1="150" y1="150" x2="150" y2="30"
+            stroke="var(--second-color)" stroke-width="6"/>
+          <circle class="center-dot" cx="150" cy="150" r="11"/>
+          <circle cx="150" cy="150" r="5" fill="white"/>
+        </svg>
+        <div class="digital-combined">
+          <span class="part-h"><span class="h" id="c-h">--</span><span class="unit">時</span></span><span class="part-m"><span class="m" id="c-m">--</span><span class="unit">分</span></span><span class="part-s"><span class="s" id="c-s">--</span><span class="unit">秒</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const CX = 150, CY = 150, R = 138;
+
+  function drawFace(group, isBig) {
+    for (let i = 0; i < 60; i++) {
+      const angle = (i * 6 - 90) * Math.PI / 180;
+      const isMajor = i % 5 === 0;
+      const inner = isMajor ? R - 16 : R - 8;
+      const outer = R - 4;
+      const x1 = CX + inner * Math.cos(angle);
+      const y1 = CY + inner * Math.sin(angle);
+      const x2 = CX + outer * Math.cos(angle);
+      const y2 = CY + outer * Math.sin(angle);
+
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", x1);
+      line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2);
+      line.setAttribute("y2", y2);
+      line.setAttribute("class", "tick " + (isMajor ? "tick-major" : "tick-minor"));
+      group.appendChild(line);
+    }
+
+    for (let n = 1; n <= 12; n++) {
+      const angle = (n * 30 - 90) * Math.PI / 180;
+      const tr = R - 32;
+      const tx = CX + tr * Math.cos(angle);
+      const ty = CY + tr * Math.sin(angle);
+
+      const text = document.createElementNS(SVG_NS, "text");
+      text.setAttribute("x", tx);
+      text.setAttribute("y", ty);
+      text.setAttribute("class", "num" + (isBig ? " big" : ""));
+      text.textContent = n;
+      group.appendChild(text);
+    }
+  }
+
+  document.querySelectorAll(".face").forEach(g => {
+    drawFace(g, g.classList.contains("big"));
+  });
+
+  const hourHands = document.querySelectorAll(".hour-hand");
+  const minuteHands = document.querySelectorAll(".minute-hand");
+  const secondHands = document.querySelectorAll(".second-hand");
+
+  const digitalHour = document.getElementById("digital-hour");
+  const digitalMinute = document.getElementById("digital-minute");
+  const digitalSecond = document.getElementById("digital-second");
+  const cH = document.getElementById("c-h");
+  const cM = document.getElementById("c-m");
+  const cS = document.getElementById("c-s");
+  const showSecondsInput = document.getElementById("show-seconds");
+  const manualInput = document.getElementById("manual-mode");
+
+  // Manual time state (h: 1-12, m: 0-59, s: 0-59)
+  let isManual = false;
+  let manualH = 12, manualM = 0, manualS = 0;
+
+  const mHVal = document.getElementById("m-h-val");
+  const mMVal = document.getElementById("m-m-val");
+  const mSVal = document.getElementById("m-s-val");
+
+  function updateManualDisplay() {
+    mHVal.textContent = manualH;
+    mMVal.textContent = manualM;
+    mSVal.textContent = manualS;
+  }
+
+  function initManualFromNow() {
+    const now = new Date();
+    let h = now.getHours() % 12;
+    if (h === 0) h = 12;
+    manualH = h;
+    manualM = now.getMinutes();
+    manualS = now.getSeconds();
+    updateManualDisplay();
+  }
+
+  let lastHourAngle = 0;
+  let lastMinuteAngle = 0;
+  let lastSecondAngle = 0;
+
+  function continuous(prev, next) {
+    while (next < prev - 180) next += 360;
+    return next;
+  }
+
+  function setRotation(elements, angle) {
+    elements.forEach(el => {
+      el.style.transform = `rotate(${angle}deg)`;
+    });
+  }
+
+  function update() {
+    let h12, m, s, displayHour;
+
+    if (isManual) {
+      h12 = manualH % 12;
+      displayHour = manualH;
+      m = manualM;
+      s = manualS;
+    } else {
+      const now = new Date();
+      const h24 = now.getHours();
+      h12 = h24 % 12;
+      displayHour = h12 === 0 ? 12 : h12;
+      m = now.getMinutes();
+      s = now.getSeconds();
+    }
+
+    const hourAngleRaw = (h12 + m / 60 + s / 3600) * 30;
+    const minuteAngleRaw = (m + s / 60) * 6;
+    const secondAngleRaw = s * 6;
+
+    lastHourAngle = continuous(lastHourAngle, hourAngleRaw);
+    lastMinuteAngle = continuous(lastMinuteAngle, minuteAngleRaw);
+    lastSecondAngle = continuous(lastSecondAngle, secondAngleRaw);
+
+    setRotation(hourHands, lastHourAngle);
+    setRotation(minuteHands, lastMinuteAngle);
+    setRotation(secondHands, lastSecondAngle);
+
+    digitalHour.innerHTML = displayHour + '<span class="unit">時</span>';
+    digitalMinute.innerHTML = m + '<span class="unit">分</span>';
+    digitalSecond.innerHTML = s + '<span class="unit">秒</span>';
+
+    cH.textContent = displayHour;
+    cM.textContent = m;
+    cS.textContent = s;
+  }
+
+  function init() {
+    const now = new Date();
+    const h12 = now.getHours() % 12;
+    const m = now.getMinutes();
+    const s = now.getSeconds();
+    lastHourAngle = (h12 + m / 60 + s / 3600) * 30;
+    lastMinuteAngle = (m + s / 60) * 6;
+    lastSecondAngle = s * 6;
+
+    const all = [...hourHands, ...minuteHands, ...secondHands];
+    all.forEach(el => { el.style.transition = "none"; });
+    setRotation(hourHands, lastHourAngle);
+    setRotation(minuteHands, lastMinuteAngle);
+    setRotation(secondHands, lastSecondAngle);
+
+    void document.body.offsetWidth;
+    all.forEach(el => { el.style.transition = ""; });
+
+    initManualFromNow();
+    update();
+  }
+
+  init();
+
+  function tick() {
+    if (!isManual) update();
+    const now = new Date();
+    const delay = 1000 - now.getMilliseconds();
+    setTimeout(tick, delay);
+  }
+  setTimeout(tick, 1000 - new Date().getMilliseconds());
+
+  // View toggle
+  const btnSep = document.getElementById("btn-separated");
+  const btnCom = document.getElementById("btn-combined");
+  const viewSep = document.getElementById("view-separated");
+  const viewCom = document.getElementById("view-combined");
+
+  function showView(mode) {
+    if (mode === "separated") {
+      btnSep.classList.add("active");
+      btnCom.classList.remove("active");
+      viewSep.classList.add("active");
+      viewCom.classList.remove("active");
+    } else {
+      btnCom.classList.add("active");
+      btnSep.classList.remove("active");
+      viewCom.classList.add("active");
+      viewSep.classList.remove("active");
+    }
+  }
+
+  btnSep.addEventListener("click", () => showView("separated"));
+  btnCom.addEventListener("click", () => showView("combined"));
+
+  // Seconds visibility toggle
+  showSecondsInput.addEventListener("change", () => {
+    document.body.classList.toggle("hide-seconds", !showSecondsInput.checked);
+    update();
+  });
+
+  // Answers visibility toggle
+  const showAnswersInput = document.getElementById("show-answers");
+  showAnswersInput.addEventListener("change", () => {
+    document.body.classList.toggle("hide-answers", !showAnswersInput.checked);
+  });
+
+  // Manual mode toggle
+  manualInput.addEventListener("change", () => {
+    isManual = manualInput.checked;
+    document.body.classList.toggle("manual-mode", isManual);
+    if (isManual) {
+      initManualFromNow();
+    }
+    update();
+  });
+
+  // Manual adjustment buttons
+  document.querySelectorAll(".cg-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-target");
+      const delta = parseInt(btn.getAttribute("data-delta"), 10);
+
+      if (target === "h") {
+        manualH = ((manualH - 1 + delta + 12) % 12) + 1;
+      } else if (target === "m") {
+        manualM = ((manualM + delta) % 60 + 60) % 60;
+      } else if (target === "s") {
+        manualS = ((manualS + delta) % 60 + 60) % 60;
+      }
+      updateManualDisplay();
+      update();
+    });
+  });
+
+  // Sync to current time
+  document.getElementById("sync-now").addEventListener("click", () => {
+    initManualFromNow();
+    update();
+  });
+})();
+</script>
+
+</body>
+</html>
